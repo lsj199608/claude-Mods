@@ -55,6 +55,16 @@ mod를 고쳐 올릴 때는 그 mod의 `.claude-plugin/plugin.json` `version`을
 두 명령 모두 **그 이유를 한 줄로 알리고 내용을 글자로** 대신 보여 줍니다
 (`/tokens`는 숫자 요약, `/questions`는 번호 붙은 질문 목록, `/questions 3`은 3번 질문과 답변 전체).
 
+### 창이 오른쪽에 안 붙고 입력창 위에 뜰 때
+터미널 Claude Code의 화면 방식 때문입니다. **전체 화면 방식**에서만 창이 대화 오른쪽에 붙고(터미널 폭 110칸 이상),
+일반 화면 방식에서는 입력창 위에 끼워 넣어집니다. `~/.claude/settings.json`에서:
+
+```json
+"tui": "fullscreen"
+```
+
+(`"default"`면 일반 화면) 으로 바꾸고 Claude Code를 다시 시작합니다. 창 닫기는 `ctrl+x` → `x`, 창 사이 이동은 `ctrl+x` → `tab`.
+
 ## 개발 (이 저장소를 고칠 때)
 
 `~/.claude/settings.json`의 `env.CLAUDE_CODE_PLUGIN_DIRS`에 `plugins/<mod>` 폴더들을 `;`로 이어 적으면 모든 세션에서 이 폴더의 mod가 켜지고, 파일을 고치면 다시 읽힙니다. 같은 mod를 `/plugin install`로도 설치하면 두 번 켜지므로 둘 중 하나만 씁니다.
