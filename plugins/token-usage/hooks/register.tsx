@@ -126,8 +126,10 @@ export const register: Register = on => {
     return next(e)
   })
 
+  // 글자 요약은 늘 찍는다 (창이 없어도 숫자는 보이게). 창이 그려지지 않으면 — 붙은 화면이 없거나
+  // (백그라운드 작업·claude -p) 창을 지원하지 않는 화면 — 엔진이 준 이유를 함께 알린다
   on('command.run', { command: 'tokens' }, async $ => {
-    await $.ui.open({ id: PANE, title: 'Claude 토큰 사용량' })
+    const opened = await $.ui.open({ id: PANE, title: 'Claude 토큰 사용량' })
     const u = await read($, usage)
     const t = await today($)
     const live = await liveUsage($)
@@ -138,7 +140,9 @@ export const register: Register = on => {
     if (live?.context.percent !== undefined) lines.push(`컨텍스트  ${live.context.percent}% (${fmt(live.context.tokens ?? 0)} / ${fmt(live.context.window)})`)
     for (const l of live?.rateLimits ?? []) lines.push(`${limitName(l.kind)} 한도  ${l.percentUsed}%`)
     if (live?.cost) lines.push(`비용(추정)  $${live.cost.usd.toFixed(2)}`)
-    return { text: '```\n' + lines.join('\n') + '\n```' }
+    const summary = '```\n' + lines.join('\n') + '\n```'
+    if (!opened.isPlaced) return { text: `창을 띄울 수 없어 글자로만 보여 줍니다 (${opened.reason}).\n${summary}` }
+    return { text: summary }
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {

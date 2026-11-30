@@ -141,15 +141,40 @@ const ANSWER = 'question-answer'
 /** 창 크기 요청: 대화 옆에 붙는 창은 엔진이 터미널 폭 45%에서 자른다. 입력창 위 창은 높이만 */
 const SIZE = { columns: 400, rows: 30 } as const
 
-async function openList($: EngineInterface) {
-  await $.ui.open({ id: PANE, title: TITLE, focus: true, ...SIZE })
+/**
+ * 창을 연다. 창은 열려도 **그려지지 않을 수 있다** — 창을 놓을 화면이 없을 때
+ * (백그라운드 작업·`claude -p`처럼 붙은 화면이 없거나, 창을 지원하지 않는 화면).
+ * 그때 엔진은 `{ isPlaced: false, reason }` 을 준다 → 명령은 글자로 대신 보여 준다.
+ * @returns 그려지지 않았으면 그 이유, 그려졌으면 null
+ */
+async function openList($: EngineInterface): Promise<string | null> {
+  const opened = await $.ui.open({ id: PANE, title: TITLE, focus: true, ...SIZE })
+  return opened.isPlaced ? null : opened.reason
 }
 
 /** 답변 탭에 index 번 질문을 띄운다. 제목에 번호를 넣어 탭에서도 보이게 */
-async function showAnswer($: EngineInterface, index: number) {
+async function showAnswer($: EngineInterface, index: number): Promise<string | null> {
   await setView($, { index, scroll: 0 })
-  await $.ui.open({ id: ANSWER, title: `답변 ${index + 1}`, focus: true, ...SIZE })
+  const opened = await $.ui.open({ id: ANSWER, title: `답변 ${index + 1}`, focus: true, ...SIZE })
+  return opened.isPlaced ? null : opened.reason
 }
+
+/** 창이 없을 때 대화에 찍을 글자 — 질문 목록 (한 줄씩) */
+const TEXT_LINE = 70
+function listText(list: Qa[]): string {
+  const width = String(list.length).length
+  const lines = list.map((qa, i) => `${String(i + 1).padStart(width)}. ${oneLine(qa.question, TEXT_LINE)}`)
+  return ['```', ...lines, '```', '답변 보기: `/questions <번호>`'].join('\n')
+}
+
+/** 창이 없을 때 대화에 찍을 글자 — 질문 하나와 그 답변 전체 */
+function answerText(list: Qa[], index: number): string {
+  const qa = list[index]
+  if (!qa) return `${index + 1}번 질문이 없습니다.`
+  return [`**${index + 1}. ${qa.question}**`, '', qa.answer || '(아직 답변이 없습니다)'].join('\n')
+}
+
+const notPlaced = (reason: string) => `창을 띄울 수 없어 글자로 보여 줍니다 (${reason}).`
 
 
 export const register: Register = on => {
@@ -175,11 +200,16 @@ export const register: Register = on => {
     const list = await load($)
     if (e.args.trim() && Number.isInteger(n)) {
       if (!list[n - 1]) return { text: `${n}번 질문이 없습니다 (1~${list.length}).` }
-      await showAnswer($, n - 1)
+      const why = await showAnswer($, n - 1)
+      if (why !== null) return { text: `${notPlaced(why)}\n\n${answerText(list, n - 1)}` }
       return { text: `${n}번 답변을 "답변" 탭에 열었습니다.` }
     }
     await setView($, { listTop: Math.max(0, list.length - 10) })
-    await openList($)
+    const why = await openList($)
+    if (why !== null) {
+      if (list.length === 0) return { text: `${notPlaced(why)}\n\n아직 질문이 없습니다.` }
+      return { text: `${notPlaced(why)} 질문 ${list.length}개:\n${listText(list)}` }
+    }
     return { text: `질문 ${list.length}개 — "질문 목록" 탭에서 고르면 "답변" 탭에 나옵니다.` }
   })
 

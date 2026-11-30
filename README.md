@@ -37,6 +37,11 @@ claude plugin install token-usage --marketplace lsj199608/claude-Mods
 - 이 세션의 대화만 (`/compact` 이전 대화는 없음)
 - 답변 탭: `b` 목록, `j`/`k` 아래/위, `p`/`n` 이전/다음 질문
 
+### 창이 안 뜰 때
+창(pane)은 그것을 그릴 화면이 붙어 있어야 뜹니다. 백그라운드 작업, `claude -p`, 창을 지원하지 않는 화면에서는 창이 그려지지 않으므로,
+두 명령 모두 **그 이유를 한 줄로 알리고 내용을 글자로** 대신 보여 줍니다
+(`/tokens`는 숫자 요약, `/questions`는 번호 붙은 질문 목록, `/questions 3`은 3번 질문과 답변 전체).
+
 ## 개발 (이 저장소를 고칠 때)
 
 `~/.claude/settings.json`의 `env.CLAUDE_CODE_PLUGIN_DIRS`에 `plugins/<mod>` 폴더들을 `;`로 이어 적으면 모든 세션에서 이 폴더의 mod가 켜지고, 파일을 고치면 다시 읽힙니다. 같은 mod를 `/plugin install`로도 설치하면 두 번 켜지므로 둘 중 하나만 씁니다.

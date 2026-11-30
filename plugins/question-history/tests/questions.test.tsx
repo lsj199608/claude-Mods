@@ -1,4 +1,5 @@
 import { expect, test } from 'claude-code/testing'
+import type { SessionMessage } from 'claude-code'
 
 const PANE = {
   plugin: 'question-history',
@@ -15,7 +16,7 @@ const PANE = {
   viewport: { columns: 80, rows: 20 },
 } as const
 
-const ROWS = [
+const ROWS: SessionMessage[] = [
   { role: 'user', text: '<system-reminder>알림</system-reminder>mod 만들어줘', toolUses: [] },
   { role: 'assistant', text: '만들게요.', toolUses: [] },
   { role: 'user', text: '', toolUses: [], toolResults: [{ tool_use_id: 't', text: 'ok', isError: false }] },
@@ -26,6 +27,9 @@ const ROWS = [
   { role: 'user', text: '한글로 번역해줘', toolUses: [] },
   { role: 'assistant', text: '번역입니다.', toolUses: [] },
 ]
+
+// $.command.run 은 엔진이 채우는 값(origin·presentation)까지 받는다
+const run = (args: string) => ({ command: 'questions', args, origin: { kind: 'composer' } as const, presentation: { isFullscreen: false, columns: 120 } })
 
 test('질문 목록과 답변', async ($, on) => {
   on('session.messages', () => ({ value: ROWS }))
@@ -54,6 +58,32 @@ test('질문 목록과 답변', async ($, on) => {
   expect(opened.at(-1)).toEqual({ id: 'question-history', title: '질문 목록' })
   await answer.unmount()
   await ui.unmount()
+})
+
+// 창을 놓을 화면이 없으면(백그라운드 작업·claude -p 등) 명령이 이유와 함께 글자로 보여 준다
+test('창이 안 놓이면 이유 + 글자 목록·답변', async ($, on) => {
+  on('session.messages', () => ({ value: ROWS }))
+  on('command.register', () => ({ value: { command: 'questions' } }))
+  let surface = false // 훅은 처음 $ 호출 전에만 걸 수 있어서, 결과는 변수로 바꾼다
+  on('ui.open', () => ({ value: surface ? { isPlaced: true } : { isPlaced: false, reason: 'no-surface' } }))
+
+  const list = await $.command.run(run(''))
+  expect(list.text).toContain('창을 띄울 수 없어')
+  expect(list.text).toContain('no-surface')
+  expect(list.text).toContain('1. mod 만들어줘')
+  expect(list.text).toContain('3. 한글로 번역해줘')
+  expect(list.text).toContain('/questions <번호>')
+
+  const answer = await $.command.run(run('1'))
+  expect(answer.text).toContain('no-surface')
+  expect(answer.text).toContain('1. mod 만들어줘')
+  expect(answer.text).toContain('완성했습니다.')
+
+  // 창이 놓이면 예전처럼 안내 한 줄만
+  surface = true
+  const placed = await $.command.run(run(''))
+  expect(placed.text).toContain('"질문 목록" 탭에서')
+  expect(placed.text).not.toContain('창을 띄울 수 없어')
 })
 
 // 예전에는 질문을 3줄까지만 그려 긴 질문의 뒷부분이 잘렸다 → 질문 전체가 답변과 함께 스크롤돼야 한다
