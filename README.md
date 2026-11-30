@@ -26,6 +26,19 @@ claude plugin install token-usage --marketplace lsj199608/claude-Mods
 
 데스크톱 앱에서는 입력창 옆 + → Plugins → Add marketplace에 `lsj199608/claude-Mods` → Add plugin.
 
+## 업데이트
+
+새 버전을 받을 때 (셸에서):
+
+```
+claude plugin marketplace update claude-mods
+claude plugin update token-usage@claude-mods
+claude plugin update question-history@claude-mods
+```
+
+첫 줄이 마켓플레이스(이 저장소)를 GitHub 최신으로 다시 받고, 나머지가 mod를 새 버전으로 바꿉니다. 끝나면 Claude Code를 다시 시작해야 적용됩니다.
+mod를 고쳐 올릴 때는 그 mod의 `.claude-plugin/plugin.json` `version`을 올려야 업데이트로 인식됩니다.
+
 ## 사용법
 
 ### /tokens (token-usage)
