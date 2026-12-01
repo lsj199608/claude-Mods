@@ -4,7 +4,6 @@ Claude Code용 mod(플러그인) 모음입니다.
 
 | mod | 명령 | 하는 일 |
 |---|---|---|
-| `token-usage` | `/tokens` | 상태 줄에 토큰·컨텍스트·사용 한도·비용, 창에 세션/오늘/모델별 사용량 |
 | `question-history` | `/questions` | "질문 목록" 탭에서 질문을 고르면 "답변" 탭에 그 답변. `/questions 3` = 3번 답변 바로 열기 |
 
 ## 설치
@@ -12,7 +11,6 @@ Claude Code용 mod(플러그인) 모음입니다.
 터미널의 Claude Code 입력창에서:
 
 ```
-/plugin install token-usage --marketplace lsj199608/claude-Mods
 /plugin install question-history --marketplace lsj199608/claude-Mods
 ```
 
@@ -21,7 +19,7 @@ Claude Code용 mod(플러그인) 모음입니다.
 셸에서:
 
 ```
-claude plugin install token-usage --marketplace lsj199608/claude-Mods
+claude plugin install question-history --marketplace lsj199608/claude-Mods
 ```
 
 데스크톱 앱에서는 입력창 옆 + → Plugins → Add marketplace에 `lsj199608/claude-Mods` → Add plugin.
@@ -32,7 +30,6 @@ claude plugin install token-usage --marketplace lsj199608/claude-Mods
 
 ```
 claude plugin marketplace update claude-mods
-claude plugin update token-usage@claude-mods
 claude plugin update question-history@claude-mods
 ```
 
@@ -41,19 +38,14 @@ mod를 고쳐 올릴 때는 그 mod의 `.claude-plugin/plugin.json` `version`을
 
 ## 사용법
 
-### /tokens (token-usage)
-- 세션 합계는 mod가 켜진 뒤 끝난 턴부터 셈 (서브에이전트 턴 포함)
-- 오늘 합계는 한국 날짜 기준, 여러 세션 합산 (이 PC에만 저장)
-- 비용은 `/cost`와 같은 추정치
-
 ### /questions (question-history)
 - 이 세션의 대화만 (`/compact` 이전 대화는 없음)
 - 답변 탭: `b` 목록, `j`/`k` 아래/위, `p`/`n` 이전/다음 질문
 
 ### 창이 안 뜰 때
 창(pane)은 그것을 그릴 화면이 붙어 있어야 뜹니다. 백그라운드 작업, `claude -p`, 창을 지원하지 않는 화면에서는 창이 그려지지 않으므로,
-두 명령 모두 **그 이유를 한 줄로 알리고 내용을 글자로** 대신 보여 줍니다
-(`/tokens`는 숫자 요약, `/questions`는 번호 붙은 질문 목록, `/questions 3`은 3번 질문과 답변 전체).
+`/questions`는 **그 이유를 한 줄로 알리고 내용을 글자로** 대신 보여 줍니다
+(번호 붙은 질문 목록, `/questions 3`은 3번 질문과 답변 전체).
 
 ### 창이 오른쪽에 안 붙고 입력창 위에 뜰 때
 터미널 Claude Code의 화면 방식 때문입니다. **전체 화면 방식**에서만 창이 대화 오른쪽에 붙고(터미널 폭 110칸 이상),
@@ -71,7 +63,7 @@ mod를 고쳐 올릴 때는 그 mod의 `.claude-plugin/plugin.json` `version`을
 
 ```
 cd plugins/question-history && claude plugin test .
-claude plugin validate plugins/token-usage
+claude plugin validate plugins/question-history
 ```
 
 ## 라이선스
