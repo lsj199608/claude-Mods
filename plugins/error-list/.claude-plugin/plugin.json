@@ -1,0 +1,10 @@
+{
+  "name": "error-list",
+  "version": "0.1.0",
+  "description": "이 세션에서 난 에러를 작업별로 모아 에러·에러처리를 패널로 보여 줌 (Claude가 기록, /errorList)",
+  "types": "./types/index.d.ts",
+  "author": {
+    "name": "lsj199608"
+  },
+  "license": "MIT"
+}

@@ -3,12 +3,17 @@
   "owner": {
     "name": "lsj199608"
   },
-  "description": "Claude Code mod 모음: 질문 목록(/questions)",
+  "description": "Claude Code mod 모음: 질문 목록(/questions), 에러 목록(/errorList)",
   "plugins": [
     {
       "name": "question-history",
       "source": "./plugins/question-history",
       "description": "이 세션의 질문 목록 탭 + 고른 질문의 답변 탭 (/questions)"
+    },
+    {
+      "name": "error-list",
+      "source": "./plugins/error-list",
+      "description": "이 세션에서 난 에러를 작업별로 모아 에러·에러처리를 패널로 (/errorList)"
     }
   ]
 }
