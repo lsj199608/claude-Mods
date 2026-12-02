@@ -21,7 +21,8 @@ const view = atom(
   { shape: 'view-1' },
 )
 
-type Qa = { question: string; answer: string }
+/** uuid = 질문 메시지의 id (대화 화면의 그 줄로 이동할 때 씀) */
+type Qa = { question: string; answer: string; uuid?: string }
 
 const TAG_BLOCK = (tag: string) => new RegExp(`<${tag}\\b[^>]*>[\\s\\S]*?</${tag}>`, 'g')
 
@@ -50,9 +51,9 @@ function stdoutOf(text: string): string {
 
 function toQa(rows: readonly SessionMessage[]): Qa[] {
   const list: Qa[] = []
-  let cur: { question: string; parts: string[] } | null = null
+  let cur: { question: string; parts: string[]; uuid?: string } | null = null
   const flush = () => {
-    if (cur) list.push({ question: cur.question, answer: cur.parts.join('\n\n').trim() })
+    if (cur) list.push({ question: cur.question, answer: cur.parts.join('\n\n').trim(), uuid: cur.uuid })
     cur = null
   }
 
@@ -80,7 +81,7 @@ function toQa(rows: readonly SessionMessage[]): Qa[] {
     }
     flush()
     const question = command ? (body ? `${command}\n${body}` : command) : body
-    cur = { question, parts: stdout ? [stdout] : [] }
+    cur = { question, parts: stdout ? [stdout] : [], uuid: row.uuid }
   }
   flush()
   return list
@@ -88,7 +89,9 @@ function toQa(rows: readonly SessionMessage[]): Qa[] {
 
 async function load($: EngineInterface): Promise<Qa[]> {
   try {
-    return toQa(await $.session.messages())
+    // last 를 주면 행마다 uuid 가 붙는다 (이동하기에 필요)
+    const rows = await $.session.messages({ last: 4096 })
+    return 'deny' in rows ? [] : toQa(rows)
   } catch {
     return []
   }
@@ -176,6 +179,46 @@ function answerText(list: Qa[], index: number): string {
 
 const notPlaced = (reason: string) => `창을 띄울 수 없어 글자로 보여 줍니다 (${reason}).`
 
+/**
+ * 대화 화면의 사람 메시지 줄(UserMessage)이 그려질 때 그 줄의 id(requestId)를 기억한다.
+ * 이동은 $.ui.scroll({ to: { requestId } }) 로 하는데, 줄의 requestId 가 메시지 uuid 와 같다는
+ * 보장이 문서에 없어서 uuid 로 먼저 해 보고, 안 되면 여기 기억한 id(글자가 같은 줄)로 한다.
+ * 모듈 변수라 mod 가 다시 읽히면 비고, 그 뒤 다시 그려진 줄부터 채워진다.
+ */
+const seenRows: { key: string; requestId: string }[] = []
+const rowKey = (text: string) => clean(text).replace(/\s+/g, ' ').slice(0, 200)
+
+function rememberRow(requestId: string, text: string) {
+  if (seenRows.some(r => r.requestId === requestId)) return
+  seenRows.push({ key: rowKey(text), requestId })
+  if (seenRows.length > 2000) seenRows.shift()
+}
+
+/** index 번 질문과 글자가 같은 줄 중, 같은 글자 질문 사이 순서가 맞는 줄 */
+function rowIdOf(list: Qa[], index: number): string | undefined {
+  const key = rowKey(list[index]?.question ?? '')
+  if (!key) return undefined
+  const nth = list.slice(0, index).filter(q => rowKey(q.question) === key).length
+  return seenRows.filter(r => r.key === key)[nth]?.requestId
+}
+
+/** 대화 화면을 그 질문 줄로 옮긴다. 못 옮기면 이유를 알림으로 */
+async function jumpTo($: EngineInterface, list: Qa[], index: number) {
+  const ids = [list[index]?.uuid, rowIdOf(list, index)]
+    .filter((x, i, a): x is string => !!x && a.indexOf(x) === i)
+  let why = '이 질문의 줄을 아직 못 찾았습니다'
+  for (const requestId of ids) {
+    try {
+      const r = await $.ui.scroll({ to: { requestId }, block: 'start' })
+      if (!r.deny) return
+      why = r.deny
+    } catch (err) {
+      why = err instanceof Error ? err.message : String(err) // 이 화면이 대화 이동을 지원하지 않는 경우 등
+    }
+  }
+  await $.ui.toast(`${index + 1}번 질문 위치로 이동하지 못했습니다 (${why}). 대화 화면 이동은 전체 화면(fullscreen) 모드에서만 됩니다.`)
+}
+
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
@@ -213,6 +256,12 @@ export const register: Register = on => {
     return { text: `질문 ${list.length}개 — "질문 목록" 탭에서 고르면 "답변" 탭에 나옵니다.` }
   })
 
+  // 대화 화면의 사람 메시지 줄: 그리는 건 그대로 두고 id 만 기억 (이동하기용)
+  on('ui.render', { component: 'UserMessage' }, ($, e, next) => {
+    rememberRow(e.requestId, e.props.text)
+    return next(e)
+  })
+
   // 사람이 탭을 닫으면 다음 열기 때 다시 만든다 (따로 할 일 없음)
 
   // ── 답변 탭 ──
@@ -241,8 +290,6 @@ export const register: Register = on => {
     return (
       <Box flexDirection="column">
         <Box>
-          <Button key="back" hotkey="b" label="목록" onPress={() => openList($)} />
-          <Text> </Text>
           <Button key="up" hotkey="k" label="위" onPress={() => setView($, { scroll: Math.max(0, scroll - room + 1) })} />
           <Text> </Text>
           <Button key="down" hotkey="j" label="아래" onPress={() => setView($, { scroll: Math.min(maxScroll, scroll + room - 1) })} />
@@ -250,6 +297,8 @@ export const register: Register = on => {
           {v.index > 0 ? <Button key="prev" hotkey="p" label="이전 질문" onPress={() => go(v.index - 1)} /> : null}
           <Text> </Text>
           {v.index < list.length - 1 ? <Button key="next" hotkey="n" label="다음 질문" onPress={() => go(v.index + 1)} /> : null}
+          <Text> </Text>
+          <Button key="jump" hotkey="g" label="이동하기" onPress={() => jumpTo($, list, v.index)} />
           <Text dimColor>  {body.length === 0 ? 0 : scroll + 1}-{scroll + shown.length}/{body.length}줄</Text>
         </Box>
         {shown.map((l, i) =>

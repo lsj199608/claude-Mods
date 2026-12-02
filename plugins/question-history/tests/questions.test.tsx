@@ -54,8 +54,7 @@ test('질문 목록과 답변', async ($, on) => {
   expect(await answer.find({ type: 'Text', text: /세션 0턴/ })).toBeDefined()
   expect(opened.at(-1)).toEqual({ id: 'question-answer', title: '답변 2' })
 
-  await answer.press({ key: 'back' })
-  expect(opened.at(-1)).toEqual({ id: 'question-history', title: '질문 목록' })
+  expect(await answer.find({ key: 'back' })).toBeUndefined() // [목록] 버튼은 없앰
   await answer.unmount()
   await ui.unmount()
 })
@@ -84,6 +83,34 @@ test('창이 안 놓이면 이유 + 글자 목록·답변', async ($, on) => {
   const placed = await $.command.run(run(''))
   expect(placed.text).toContain('"질문 목록" 탭에서')
   expect(placed.text).not.toContain('창을 띄울 수 없어')
+})
+
+// 답변 탭의 [이동하기] → 대화 화면을 그 질문 줄(uuid)로 옮긴다. 못 옮기면 이유를 알림으로.
+// 테스트 도구는 대화 줄로의 스크롤을 흉내 낼 수 없어(no implementation for ui.scroll) 실패 쪽 알림만 확인한다.
+// 실제로 옮겨지는지는 전체 화면 터미널에서 직접 눌러 확인.
+test('이동하기: 못 옮기면 알림', async ($, on) => {
+  on('session.messages', () => ({
+    value: [
+      { role: 'user', text: '첫 질문', toolUses: [], uuid: 'u-1' },
+      { role: 'assistant', text: '첫 답', toolUses: [], uuid: 'a-1' },
+      { role: 'user', text: '둘째 질문', toolUses: [], uuid: 'u-2' },
+      { role: 'assistant', text: '둘째 답', toolUses: [], uuid: 'a-2' },
+    ],
+  }))
+  on('command.register', () => ({ value: { command: 'questions' } }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  const toasts: string[] = []
+  on('ui.toast', (_, e) => (toasts.push(String((e as { text?: string }).text ?? '')), { value: undefined }))
+
+  const list = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  await list.press({ key: 'q-1' })
+  const answer = await $.ui.mount({ ...PANE, requestId: 'question-answer', surface: 'terminal' })
+  expect((await answer.find({ key: 'jump' }))?.text).toContain('이동하기')
+  await answer.press({ key: 'jump' })
+  expect(toasts.at(-1)).toContain('2번 질문 위치로 이동하지 못했습니다')
+  expect(toasts.at(-1)).toContain('전체 화면')
+  await answer.unmount()
+  await list.unmount()
 })
 
 // 예전에는 질문을 3줄까지만 그려 긴 질문의 뒷부분이 잘렸다 → 질문 전체가 답변과 함께 스크롤돼야 한다
